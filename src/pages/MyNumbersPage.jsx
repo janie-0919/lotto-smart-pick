@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react'
 import useLottoStore from '../store/useLottoStore'
 import LottoBall from '../components/LottoBall'
+import ManualEntryForm from '../components/ManualEntryForm'
+import { fetchLottoRound } from '../utils/lottoApi'
 import { analyzeNumbers } from '../utils/lottoGenerator'
 import './MyNumbersPage.scss'
 
@@ -8,13 +10,16 @@ const MODE_LABELS = {
   random: '완전 랜덤',
   stats: '통계 기반',
   balanced: '균형형',
+  manual: '직접 입력',
 }
 
 function SavedCard({ entry, recentDraw, onDelete, onCompare }) {
-  const { numbers, mode, savedAt, matchCount, bonusMatch, compareRound } = entry
+  const { numbers, mode, savedAt, matchCount, bonusMatch, compareRound, targetRound } = entry
   const info = analyzeNumbers(numbers)
-  const winningNums = recentDraw?.numbers || []
-  const isBonusBall = (n) => bonusMatch && compareRound === recentDraw?.round && n === recentDraw.bonus
+  // 비교 당시의 당첨번호 기준 (이전에 저장된 비교 결과는 같은 회차일 때만 강조)
+  const isSameRound = compareRound === recentDraw?.round
+  const winningNums = entry.winningNumbers || (isSameRound ? recentDraw?.numbers : null) || []
+  const winningBonus = entry.winningBonus ?? (isSameRound ? recentDraw?.bonus : null)
 
   const [copied, setCopied] = useState(false)
 
@@ -35,6 +40,7 @@ function SavedCard({ entry, recentDraw, onDelete, onCompare }) {
       <div className="saved-card__header">
         <div className="saved-card__meta">
           <span className="mode-badge">{MODE_LABELS[mode] || mode}</span>
+          {targetRound && <span className="round-badge">{targetRound}회용</span>}
           <span className="saved-date">{dateStr}</span>
         </div>
         <div className="saved-card__actions">
@@ -43,9 +49,9 @@ function SavedCard({ entry, recentDraw, onDelete, onCompare }) {
           </button>
           <button
             className="icon-btn compare-btn"
-            onClick={() => onCompare(entry.id, recentDraw)}
-            title="최신 회차와 비교"
-            disabled={!recentDraw}
+            onClick={() => onCompare(entry)}
+            title={targetRound ? `${targetRound}회와 비교` : '최신 회차와 비교'}
+            disabled={!targetRound && !recentDraw}
           >
             🔍
           </button>
@@ -61,7 +67,7 @@ function SavedCard({ entry, recentDraw, onDelete, onCompare }) {
             key={n}
             number={n}
             size="md"
-            highlight={(winningNums.includes(n) && matchCount !== null) || isBonusBall(n)}
+            highlight={matchCount !== null && (winningNums.includes(n) || (bonusMatch && n === winningBonus))}
           />
         ))}
       </div>
@@ -87,8 +93,10 @@ function SavedCard({ entry, recentDraw, onDelete, onCompare }) {
 }
 
 export default function MyNumbersPage() {
-  const { savedNumbers, deleteNumbers, compareNumbers, latestDraw, loadLatestDraw } = useLottoStore()
+  const { savedNumbers, saveNumbers, deleteNumbers, compareNumbers, latestDraw, loadLatestDraw } = useLottoStore()
   const [confirmDeleteId, setConfirmDeleteId] = useState(null)
+  const [isAdding, setIsAdding] = useState(false)
+  const [notice, setNotice] = useState('')
 
   useEffect(() => {
     loadLatestDraw()
@@ -104,23 +112,62 @@ export default function MyNumbersPage() {
     }
   }
 
-  const handleCompare = (id, draw) => {
-    if (draw) compareNumbers(id, draw)
+  const showNotice = (message) => {
+    setNotice(message)
+    setTimeout(() => setNotice(''), 2500)
   }
 
-  const handleCompareAll = () => {
-    if (!latestDraw) return
-    savedNumbers.forEach((s) => {
-      compareNumbers(s.id, latestDraw)
-    })
+  // 회차가 기록된 번호는 해당 회차와, 이전에 저장된 번호는 최신 회차와 비교
+  const findDraw = async (targetRound) => {
+    if (!targetRound || targetRound === latestDraw?.round) return latestDraw
+    const draw = await fetchLottoRound(targetRound)
+    if (draw.round !== targetRound) throw new Error('회차 불일치')
+    return draw
   }
+
+  const handleCompare = async (entry) => {
+    try {
+      const draw = await findDraw(entry.targetRound)
+      if (draw) compareNumbers(entry.id, draw)
+    } catch {
+      showNotice(`${entry.targetRound}회 결과가 아직 없거나 불러오지 못했습니다`)
+    }
+  }
+
+  const handleCompareAll = async () => {
+    const draws = new Map()
+    let skipped = 0
+    for (const entry of savedNumbers) {
+      const key = entry.targetRound || 'latest'
+      if (!draws.has(key)) draws.set(key, await findDraw(entry.targetRound).catch(() => null))
+      const draw = draws.get(key)
+      if (draw) compareNumbers(entry.id, draw)
+      else skipped++
+    }
+    if (skipped > 0) showNotice(`${skipped}세트는 결과가 없어 비교하지 못했습니다`)
+  }
+
+  const handleManualSave = (numbers, round) => {
+    saveNumbers(numbers, 'manual', round)
+    setIsAdding(false)
+    showNotice(`${round}회 번호를 저장했습니다`)
+  }
+
+  const manualEntry = isAdding ? (
+    <ManualEntryForm onSave={handleManualSave} onCancel={() => setIsAdding(false)} />
+  ) : (
+    <button className="add-manual-btn" onClick={() => setIsAdding(true)}>
+      ✏️ 번호 직접 추가
+    </button>
+  )
 
   if (savedNumbers.length === 0) {
     return (
       <div className="my-numbers-empty">
         <div className="empty-icon">📂</div>
         <h2>저장된 번호가 없습니다</h2>
-        <p>번호 생성 페이지에서 💾 버튼을 눌러 저장하세요</p>
+        <p>번호 생성 페이지에서 💾 버튼을 누르거나 직접 추가하세요</p>
+        {manualEntry}
       </div>
     )
   }
@@ -132,12 +179,12 @@ export default function MyNumbersPage() {
           <h1>내 번호 보관함</h1>
           <p className="my-numbers-sub">저장된 번호 {savedNumbers.length}세트</p>
         </div>
-        {latestDraw && (
-          <button className="compare-all-btn" onClick={handleCompareAll}>
-            🔍 전체 비교 ({latestDraw.round}회)
-          </button>
-        )}
+        <button className="compare-all-btn" onClick={handleCompareAll}>
+          🔍 전체 비교
+        </button>
       </div>
+
+      {manualEntry}
 
       {latestDraw && (
         <div className="latest-draw-info">
@@ -161,6 +208,8 @@ export default function MyNumbersPage() {
           />
         ))}
       </div>
+
+      {notice && !confirmDeleteId && <div className="toast">{notice}</div>}
 
       {confirmDeleteId && (
         <div className="toast toast--warn">

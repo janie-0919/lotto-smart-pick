@@ -34,6 +34,12 @@ export const estimateLatestRound = () => {
   return weeks + 1
 }
 
+// 지금 구매하면 적용되는 회차 (판매 마감: 토요일 20시 KST)
+export const getUpcomingRound = (now = new Date()) => {
+  const firstClose = new Date('2002-12-07T20:00:00+09:00')
+  return Math.floor((now - firstClose) / (7 * 24 * 60 * 60 * 1000)) + 2
+}
+
 // 응답 데이터를 내부 형식으로 변환
 const parseDrawData = (raw) => {
   const item = raw?.data?.list?.[0]

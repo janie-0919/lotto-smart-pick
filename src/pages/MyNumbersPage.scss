@@ -42,6 +42,26 @@
   }
 }
 
+.add-manual-btn {
+  align-self: flex-start;
+  padding: 0.6rem 1.2rem;
+  background: var(--color-surface);
+  border: 1.5px dashed var(--color-border);
+  border-radius: 10px;
+  color: var(--color-text);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    border-color: #f59e0b;
+  }
+
+  .my-numbers-empty & {
+    align-self: center;
+  }
+}
+
 .latest-draw-info {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
@@ -153,6 +173,12 @@
   background: #fef3c7;
   color: #b45309;
   border: 1px solid #fcd34d;
+}
+
+.round-badge {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--color-text);
 }
 
 .saved-date {

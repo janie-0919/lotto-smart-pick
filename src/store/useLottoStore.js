@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { generateSets } from '../utils/lottoGenerator'
-import { fetchLatestRound, fetchRecentRounds } from '../utils/lottoApi'
+import { fetchLatestRound, fetchRecentRounds, getUpcomingRound } from '../utils/lottoApi'
 
 const useLottoStore = create(
   persist(
@@ -93,13 +93,14 @@ const useLottoStore = create(
       },
 
       // 번호 저장
-      saveNumbers: (numbers, mode, round) => {
+      saveNumbers: (numbers, mode, targetRound = getUpcomingRound()) => {
         const entry = {
           id: Date.now(),
           numbers,
           mode,
           savedAt: new Date().toISOString(),
-          compareRound: round || null,
+          targetRound,
+          compareRound: null,
           matchCount: null,
         }
         set((state) => ({ savedNumbers: [entry, ...state.savedNumbers] }))
@@ -119,7 +120,14 @@ const useLottoStore = create(
             const matchCount = s.numbers.filter((n) => draw.numbers.includes(n)).length
             // 보너스 번호는 5개 일치일 때만 등수(2등)에 영향
             const bonusMatch = matchCount === 5 && s.numbers.includes(draw.bonus)
-            return { ...s, matchCount, bonusMatch, compareRound: draw.round }
+            return {
+              ...s,
+              matchCount,
+              bonusMatch,
+              compareRound: draw.round,
+              winningNumbers: draw.numbers,
+              winningBonus: draw.bonus,
+            }
           }),
         }))
       },
