@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import useLottoStore from '../store/useLottoStore'
 import LottoBall from '../components/LottoBall'
 import { analyzeNumbers } from '../utils/lottoGenerator'
@@ -11,9 +11,10 @@ const MODE_LABELS = {
 }
 
 function SavedCard({ entry, recentDraw, onDelete, onCompare }) {
-  const { numbers, mode, savedAt, matchCount, compareRound } = entry
+  const { numbers, mode, savedAt, matchCount, bonusMatch, compareRound } = entry
   const info = analyzeNumbers(numbers)
   const winningNums = recentDraw?.numbers || []
+  const isBonusBall = (n) => bonusMatch && compareRound === recentDraw?.round && n === recentDraw.bonus
 
   const [copied, setCopied] = useState(false)
 
@@ -42,9 +43,9 @@ function SavedCard({ entry, recentDraw, onDelete, onCompare }) {
           </button>
           <button
             className="icon-btn compare-btn"
-            onClick={() => onCompare(entry.id, winningNums)}
+            onClick={() => onCompare(entry.id, recentDraw)}
             title="최신 회차와 비교"
-            disabled={winningNums.length === 0}
+            disabled={!recentDraw}
           >
             🔍
           </button>
@@ -60,7 +61,7 @@ function SavedCard({ entry, recentDraw, onDelete, onCompare }) {
             key={n}
             number={n}
             size="md"
-            highlight={winningNums.includes(n) && matchCount !== null}
+            highlight={(winningNums.includes(n) && matchCount !== null) || isBonusBall(n)}
           />
         ))}
       </div>
@@ -72,7 +73,7 @@ function SavedCard({ entry, recentDraw, onDelete, onCompare }) {
         </div>
         {matchCount !== null && (
           <div className={`match-result match-result--${Math.min(matchCount, 6)}`}>
-            {compareRound}회 비교 · <b>{matchCount}개 일치</b>
+            {compareRound}회 비교 · <b>{bonusMatch ? '5개 + 보너스 일치 (2등)' : `${matchCount}개 일치`}</b>
             {matchCount >= 3 && (
               <span className="match-emoji">
                 {matchCount === 6 ? ' 🎉🎉🎉' : matchCount === 5 ? ' 🎊' : matchCount === 4 ? ' ✨' : ' 👍'}
@@ -86,10 +87,12 @@ function SavedCard({ entry, recentDraw, onDelete, onCompare }) {
 }
 
 export default function MyNumbersPage() {
-  const { savedNumbers, deleteNumbers, compareNumbers, recentDraws } = useLottoStore()
+  const { savedNumbers, deleteNumbers, compareNumbers, latestDraw, loadLatestDraw } = useLottoStore()
   const [confirmDeleteId, setConfirmDeleteId] = useState(null)
 
-  const latestDraw = recentDraws[0]
+  useEffect(() => {
+    loadLatestDraw()
+  }, [loadLatestDraw])
 
   const handleDelete = (id) => {
     if (confirmDeleteId === id) {
@@ -101,14 +104,14 @@ export default function MyNumbersPage() {
     }
   }
 
-  const handleCompare = (id, winningNums) => {
-    if (winningNums.length > 0) compareNumbers(id, winningNums)
+  const handleCompare = (id, draw) => {
+    if (draw) compareNumbers(id, draw)
   }
 
   const handleCompareAll = () => {
     if (!latestDraw) return
     savedNumbers.forEach((s) => {
-      compareNumbers(s.id, latestDraw.numbers)
+      compareNumbers(s.id, latestDraw)
     })
   }
 

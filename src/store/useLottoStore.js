@@ -112,12 +112,14 @@ const useLottoStore = create(
         })),
 
       // 당첨 비교
-      compareNumbers: (id, winningNumbers) => {
+      compareNumbers: (id, draw) => {
         set((state) => ({
           savedNumbers: state.savedNumbers.map((s) => {
             if (s.id !== id) return s
-            const matchCount = s.numbers.filter((n) => winningNumbers.includes(n)).length
-            return { ...s, matchCount, compareRound: state.recentDraws[0]?.round }
+            const matchCount = s.numbers.filter((n) => draw.numbers.includes(n)).length
+            // 보너스 번호는 5개 일치일 때만 등수(2등)에 영향
+            const bonusMatch = matchCount === 5 && s.numbers.includes(draw.bonus)
+            return { ...s, matchCount, bonusMatch, compareRound: draw.round }
           }),
         }))
       },
