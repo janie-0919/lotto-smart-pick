@@ -53,6 +53,15 @@
     flex-wrap: wrap;
     justify-content: center;
   }
+
+  &__skeleton {
+    background: var(--color-border);
+    animation: latest-draw-pulse 1.2s ease-in-out infinite;
+  }
+}
+
+@keyframes latest-draw-pulse {
+  50% { opacity: 0.4; }
 }
 
 .bonus-label {

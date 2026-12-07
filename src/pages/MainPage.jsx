@@ -101,6 +101,7 @@ export default function MainPage() {
     excludeNums, includeNums, toggleExclude, toggleInclude, resetNums,
     generatedSets, isGenerating, generate,
     recentDraws, loadRecentDraws,
+    latestDraw, latestDrawFailed, loadLatestDraw,
     saveNumbers,
   } = useLottoStore()
 
@@ -108,16 +109,15 @@ export default function MainPage() {
   const [savedToast, setSavedToast] = useState(false)
 
   useEffect(() => {
+    loadLatestDraw()
     loadRecentDraws()
-  }, [loadRecentDraws])
+  }, [loadLatestDraw, loadRecentDraws])
 
   const handleSave = (numbers, currentMode) => {
     saveNumbers(numbers, currentMode)
     setSavedToast(true)
     setTimeout(() => setSavedToast(false), 2000)
   }
-
-  const latestDraw = recentDraws[0]
 
   return (
     <div className="main-page">
@@ -129,7 +129,7 @@ export default function MainPage() {
         <p className="hero__sub">
           최근 회차 데이터를 분석해 편향 없는 균형 분산형 번호를 생성합니다
         </p>
-        {latestDraw && (
+        {latestDraw ? (
           <div className="latest-draw">
             <span className="latest-draw__label">최신 당첨번호 ({latestDraw.round}회)</span>
             <div className="latest-draw__balls">
@@ -138,6 +138,17 @@ export default function MainPage() {
               ))}
               <span className="bonus-label">+</span>
               <LottoBall number={latestDraw.bonus} size="sm" />
+            </div>
+          </div>
+        ) : !latestDrawFailed && (
+          <div className="latest-draw latest-draw--loading" aria-busy="true">
+            <span className="latest-draw__label">최신 당첨번호 불러오는 중...</span>
+            <div className="latest-draw__balls">
+              {Array.from({ length: 6 }, (_, i) => (
+                <span key={i} className="lotto-ball lotto-ball--sm latest-draw__skeleton" />
+              ))}
+              <span className="bonus-label">+</span>
+              <span className="lotto-ball lotto-ball--sm latest-draw__skeleton" />
             </div>
           </div>
         )}

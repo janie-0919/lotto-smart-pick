@@ -60,6 +60,16 @@ export const fetchLottoRound = async (round) => {
   return parsed
 }
 
+// 최신 회차 1건 조회 (추정 회차가 아직 추첨 전이면 직전 회차)
+export const fetchLatestRound = async () => {
+  const latest = estimateLatestRound()
+  try {
+    return await fetchLottoRound(latest)
+  } catch {
+    return fetchLottoRound(latest - 1)
+  }
+}
+
 // 최근 N회차 데이터 조회 (캐싱 포함)
 export const fetchRecentRounds = async (count = 50) => {
   const cached = getCache()

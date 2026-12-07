@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { generateSets } from '../utils/lottoGenerator'
-import { fetchRecentRounds } from '../utils/lottoApi'
+import { fetchLatestRound, fetchRecentRounds } from '../utils/lottoApi'
 
 const useLottoStore = create(
   persist(
@@ -16,6 +16,8 @@ const useLottoStore = create(
       isGenerating: false,
 
       // 당첨 데이터
+      latestDraw: null, // 메인 화면용, 브라우저에 저장
+      latestDrawFailed: false,
       recentDraws: [],
       isLoadingDraws: false,
       drawsError: null,
@@ -52,6 +54,20 @@ const useLottoStore = create(
           const sets = generateSets(mode, recentDraws, excludeNums, includeNums, 5)
           set({ generatedSets: sets, isGenerating: false })
         }, 600)
+      },
+
+      // 최신 당첨번호 로드 (저장된 값을 먼저 보여주고 뒤에서 갱신)
+      loadLatestDraw: async () => {
+        set({ latestDrawFailed: false })
+        try {
+          const draw = await fetchLatestRound()
+          const saved = get().latestDraw
+          // 일시적 오류로 직전 회차가 온 경우, 저장된 최신 값을 덮어쓰지 않음
+          if (!saved || draw.round >= saved.round) set({ latestDraw: draw })
+        } catch (err) {
+          console.error('최신 당첨번호 로드 실패:', err)
+          set({ latestDrawFailed: true })
+        }
       },
 
       // 최근 당첨 데이터 로드
@@ -109,6 +125,7 @@ const useLottoStore = create(
     {
       name: 'lotto-store',
       partialize: (state) => ({
+        latestDraw: state.latestDraw,
         savedNumbers: state.savedNumbers,
         mode: state.mode,
         excludeNums: state.excludeNums,
